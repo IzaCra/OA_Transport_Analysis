@@ -1,0 +1,75 @@
+import numpy as np
+import matplotlib.pyplot as plt
+import pandas as pd
+import seaborn as sns
+from scipy.stats import linregress
+
+#Reading in data
+d_fluor_cols = ['Time (Seconds)', 'Fluorescence']
+d_fluor = pd.read_csv(##.txt file path##, sep='\t', names=d_fluor_cols)
+d_fluor
+
+#Modifying data in terms of concentration
+#OFFSET VALUES WILL CHANGE WITH EACH RUN
+d_conc = pd.DataFrame(d_fluor['Fluorescence'] / 0.01) / 3
+col_time = d_fluor['Time (Seconds)']
+d_conc = pd.concat([d_conc, col_time], axis=1)
+d_conc = d_conc.rename(columns={'Fluorescence': 'Concentration FITC Dextran Cd/Cu %'})
+d_conc
+d_conc.to_csv("##saving concentration data##.csv", index=False)
+d_conc_off = d_conc[d_conc.index > 2644]
+d_conc_off['Time (Seconds)'] = d_conc_off['Time (Seconds)'] - 529
+d_conc_off['Concentration ##Carrier or Tag## Cd/Cu %'] = d_conc_off['Concentration ##Carrier or Tag## Cd/Cu %'] - 2.57292
+d_conc_off.to_csv("##Concentration Data##.csv", index=False)
+d_conc_off
+
+#Plotting Entire Curve
+conc_plot = d_conc_off.plot(x='Time (Seconds)', y='Concentration ##Carrier or Tag## Cd/Cu %', kind='line', xlabel='Time (Seconds)', ylabel='Concentration ##Carrier or Tag## Cd/Cu %')
+conc_plot.set_xlim(left=510)
+conc_plot.set_ylim(bottom=0)
+conc_plot.set_title("##Carrier or Tag## Diffusion Concentration Curve")
+plt.savefig('##Full Curve##.png')
+plt.show()
+
+#Plotting the first curve for concentration
+conc_tau = d_conc_off.plot(x='Time (Seconds)', y='Concentration ##Carrier or Tag## Cd/Cu %', kind='line', xlabel='Time (Seconds)', ylabel='Concentration ##Carrier or Tag## Cd/Cu %')
+conc_tau.set_xlim(left=0)
+conc_tau.set_xlim(right=9000)
+conc_tau.set_ylim(bottom=0)
+conc_tau.set_ylim(top=2)
+conc_tau.set_title("##Carrier or Tag## Concentration Diffusion Curve - First Linear Curve")
+plt.savefig('##First Curve##.png')
+plt.show()
+
+#Preparing for and calculating Tau Lag, slope, and r^2
+x_min = 5000
+x_max = 9000
+region_conc_tau = d_conc_off[(d_conc_off['Time (Seconds)'] >= x_min) & (d_conc_off['Time (Seconds)'] <= x_max)]
+x_region_conc = region_conc_tau['Time (Seconds)'].values
+y_region_conc = region_conc_tau['Concentration ##Carrier or Tag## Cd/Cu %'].values
+
+lin_conc = linregress(x_region_conc, y_region_conc)
+slope_conc, intercept_conc, r_squared_conc = lin_conc.slope, lin_conc.intercept, lin_conc.rvalue**2
+x_intercept_conc = -intercept_conc / slope_conc
+
+print(x_intercept_conc)
+print(slope_conc)
+print(r_squared_conc)
+
+#Adjust thickness for every run
+thick = 0.075
+a = 0.2827
+por = 0.8
+V_d = 2
+C_u = 3
+#Steady State Diffusivity Calculation
+KD_ss = ((slope_conc*V_d*thick)/(a*por))
+print("Steady State Diffusivity (cm^2 / s):", KD_ss)
+
+#Flux Calculation
+Flux = por*KD_ss*(C_u/thick)
+print("Flux (check units):", Flux)
+
+#Effective Diffusivity Calculation
+D_eff = (thick**2)/(6*x_intercept_conc)
+print("Effective Diffusivity(cm^2 / s):", D_eff)
